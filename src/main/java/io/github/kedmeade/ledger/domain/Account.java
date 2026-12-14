@@ -26,4 +26,20 @@ public record Account(AccountId id, String name, AccountType type, Currency curr
         Objects.requireNonNull(currency, "Account currency cannot be null");
         return new Account(id, name, type, currency, new Money(0, currency));
     }
+
+    public Account apply(Posting posting) {
+
+        Objects.requireNonNull(posting, "Posting cannot be null");
+        if (!posting.accountId().equals(id())) {
+            throw new IllegalArgumentException("Posting account ID does not match this account ID: " + id().value()
+                    + " vs " + posting.accountId().value());
+        }
+
+        return switch (posting.side()) {
+            case DEBIT ->
+                new Account(id(), name(), type(), currency(), balance().add(posting.amount()));
+            case CREDIT ->
+                new Account(id(), name(), type(), currency(), balance().subtract(posting.amount()));
+        };
+    }
 }

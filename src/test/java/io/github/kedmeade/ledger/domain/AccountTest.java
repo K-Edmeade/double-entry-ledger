@@ -108,6 +108,64 @@ class AccountTest {
                 .hasMessageContaining("USD");
     }
 
+    @Test
+    void debitPostingShouldIncreaseBalance() {
+        Account account = Account.open(AccountId.newId(), "Cash", AccountType.ASSET, GBP);
+        Money amount = new Money(1000, GBP);
+        Posting posting = Posting.debit(account.id(), amount);
+
+        Account updatedAccount = account.apply(posting);
+
+        assertThat(updatedAccount.balance()).isEqualTo(amount);
+    }
+
+    @Test
+    void creditPostingShouldDecreaseBalance() {
+        Account account = Account.open(AccountId.newId(), "Cash", AccountType.ASSET, GBP);
+        Money amount = new Money(1000, GBP);
+        Posting posting = Posting.credit(account.id(), amount);
+
+        Account updatedAccount = account.apply(posting);
+
+        assertThat(updatedAccount.balance()).isEqualTo(new Money(-1000, GBP));
+    }
+
+    @Test
+    void postingWithDifferentCurrencyShouldThrowException() {
+        Account account = Account.open(AccountId.newId(), "Cash", AccountType.ASSET, GBP);
+        Money amountInUSD = new Money(1000, USD);
+        Posting posting = Posting.debit(account.id(), amountInUSD);
+
+        assertThatThrownBy(() -> account.apply(posting))
+                .isInstanceOf(CurrencyMismatchException.class)
+                .hasMessageContaining("GBP")
+                .hasMessageContaining("USD");
+    }
+
+    @Test
+    void postingWithMismatchedAccountIdShouldThrowException() {
+        Account account = Account.open(AccountId.newId(), "Cash", AccountType.ASSET, GBP);
+        Money amount = new Money(1000, GBP);
+        Posting posting = Posting.debit(AccountId.newId(), amount); // Different account ID
+
+        assertThatThrownBy(() -> account.apply(posting))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Posting account ID does not match this account ID: "
+                        + account.id().value() + " vs " + posting.accountId().value());
+    }
+
+    @Test
+    void postingShouldNotUpdateOriginalAccount() {
+        Account account = Account.open(AccountId.newId(), "Cash", AccountType.ASSET, GBP);
+        Money amount = new Money(1000, GBP);
+        Posting posting = Posting.debit(account.id(), amount);
+
+        Account updatedAccount = account.apply(posting);
+
+        assertThat(account.balance()).isEqualTo(ZERO); // Original account balance remains unchanged
+        assertThat(updatedAccount.balance()).isEqualTo(amount); // Updated account has the new balance
+    }
+
     static Stream<Arguments> validAccount() {
         return Stream.of(
                 Arguments.of(AccountId.newId(), "Accounts Receivable", AccountType.ASSET, GBP, ZERO),
